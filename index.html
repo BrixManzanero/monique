@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>monique</title>
+<!-- Link preview (Instagram / Messenger). Palitan ang YOUR-LINK ng totoong link mo -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="monique">
+<meta property="og:image" content="https://YOUR-LINK/thumb.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE quiet, just her
+   IDEA a photo printed as code, the text-portrait reels
+   PICTURE head-and-shoulders close-up in coloured glyphs, one glyph per tone so the face reads clearly
+   COLOUR black ground, the photo's own warm skin, red and green; same in both themes
+   TYPE JetBrains Mono bold glyphs only, no words on screen */
+:root{color-scheme:dark;--bg:#050505}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+body{display:grid;place-items:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+canvas{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="c" role="img" aria-label="ASCII art portrait of a woman with glasses in a red top, in a garden"></canvas>
+<script>
+{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FONT='"JetBrains Mono",ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace';
+const CAND='.:-=+*#%@',N=CAND.length;
+const ORDER=['face','close','full'];
+let RAMP=[],views={},cur='face',V=null,cw=0,chh=0,drawn=0,t0=0,raf=0,running=false;
+
+function ramp(){
+  const o=document.createElement('canvas');o.width=o.height=48;
+  const g=o.getContext('2d',{willReadFrequently:true});
+  g.font='700 36px '+FONT;g.textBaseline='top';g.fillStyle='#fff';
+  const dens=[...CAND].map(c=>{g.clearRect(0,0,48,48);g.fillText(c,4,0);
+    const d=g.getImageData(0,0,48,48).data;let s=0;for(let i=3;i<d.length;i+=4)s+=d[i];return [c,s]});
+  RAMP=dens.sort((a,b)=>a[1]-b[1]).map(d=>d[0]);
+}
+function parse(d){
+  const col=[],gl=[];
+  for(let y=0;y<d.h;y++){const r=d.rows[y],c=[],g=[];
+    for(let x=0;x<d.w;x++){const o=x*8,l=parseInt(r.substr(o+6,2),16);
+      c.push('#'+r.substr(o,6));g.push(l<10?' ':RAMP[Math.min(N-1,l*N>>8)])}
+    col.push(c);gl.push(g)}
+  return {w:d.w,h:d.h,col,gl};
+}
+async function get(name){
+  if(!views[name]){const r=await fetch(name+'.json');views[name]=parse(await r.json())}
+  return views[name];
+}
+function size(){
+  if(!V)return;
+  const dpr=Math.min(3,devicePixelRatio||1);
+  chh=Math.min(innerHeight/V.h,innerWidth/(V.w*0.6));cw=chh*0.6;
+  cv.width=Math.round(V.w*cw*dpr);cv.height=Math.round(V.h*chh*dpr);
+  cv.style.width=V.w*cw+'px';cv.style.height=V.h*chh+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.font='700 '+chh+'px '+FONT;ctx.textBaseline='top';
+  ctx.clearRect(0,0,V.w*cw,V.h*chh);drawn=0;kick();
+}
+function row(y,scramble){
+  const g=V.gl[y],c=V.col[y];
+  for(let x=0;x<V.w;x++){
+    if(g[x]===' ')continue;
+    if(scramble&&Math.random()<.5)continue;
+    ctx.fillStyle=c[x];ctx.fillText(scramble?RAMP[1+(Math.random()*(N-1)|0)]:g[x],x*cw,y*chh);
+  }
+}
+function frame(now){
+  const p=reduce?2:(now-t0)/2400;
+  const want=Math.min(V.h,Math.floor(p*V.h));
+  while(drawn<want){row(V.h-1-drawn);drawn++}
+  if(drawn<V.h){
+    for(let k=0;k<3;k++){const y=V.h-1-drawn-k;if(y<0)break;ctx.clearRect(0,y*chh,V.w*cw,chh);row(y,true)}
+    raf=requestAnimationFrame(frame);
+  }else running=false;
+}
+function kick(){if(!running){running=true;raf=requestAnimationFrame(frame)}}
+function start(){size();t0=performance.now()}
+
+(async()=>{
+  try{await Promise.race([document.fonts.load('700 20px "JetBrains Mono"'),new Promise(r=>setTimeout(r,1500))])}catch(e){}
+  ramp();V=await get('face');start();
+  const ro=new ResizeObserver(size);ro.observe(document.body);
+})();
+document.body.addEventListener('click',async()=>{
+  if(!V)return;cur=ORDER[(ORDER.indexOf(cur)+1)%ORDER.length];V=await get(cur);start();
+});
+}
+</script>
+</body></html>
